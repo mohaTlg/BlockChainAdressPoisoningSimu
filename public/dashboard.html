@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Blockchain Monitor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="bg-gray-900 text-white font-sans p-10">
+
+    <div class="max-w-5xl mx-auto">
+        
+        <h1 class="text-3xl font-bold mb-8 flex items-center">
+            <i class="fas fa-chart-line text-blue-500 mr-3"></i> Blockchain
+        </h1>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+            
+            <div class="bg-gray-800 rounded-xl p-6 border-l-4 border-blue-500 shadow-lg">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <p class="text-gray-400 text-sm ">Ami : 0x5c7BCd6E7De5423a257D81B442095A1a6ced35C5</p>
+                        <h2 class="text-4xl font-bold mt-2" id="solde1">---</h2>
+                    </div>
+                    <div class="bg-blue-500/20 p-4 rounded-full">
+                        <i class="fas fa-user text-blue-400 text-2xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-gray-800 rounded-xl p-6 border-l-4 border-purple-500 shadow-lg">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <p class="text-gray-400 text-sm uppercase">Pirate</p>
+                        <h2 class="text-4xl font-bold mt-2" id="solde2">---</h2>
+                    </div>
+                    <div class="bg-purple-500/20 p-4 rounded-full">
+                        <i class="fas fa-user-secret text-purple-400 text-2xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-gray-800 rounded-xl shadow-lg overflow-hidden">
+            <div class="p-6 border-b border-gray-700">
+                <h3 class="text-xl font-bold">Dernières Transactions</h3>
+            </div>
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-gray-700 text-gray-300">
+                    <tr>
+                        <th class="p-4 text-sm font-semibold">Heure</th>
+                        <th class="p-4 text-sm font-semibold">De (User ID)</th>
+                        <th class="p-4 text-sm font-semibold">Vers</th>
+                        <th class="p-4 text-sm font-semibold">Montant</th>
+                        <th class="p-4 text-sm font-semibold">Hash (Fake)</th>
+                    </tr>
+                </thead>
+                <tbody id="txTableBody" class="divide-y divide-gray-700">
+                    <tr><td colspan="5" class="p-4 text-center text-gray-500">En attente de transactions...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script>
+        // Fonction qui va chercher les infos sur le serveur
+        async function refreshDashboard() {
+            try {
+                const res = await fetch('/api/dashboard');
+                const data = await res.json();
+
+                // 1. Mettre à jour les soldes
+                document.getElementById('solde1').innerText = data.vendeur1 + ' ETH';
+                document.getElementById('solde2').innerText = data.vendeur2 + ' ETH';
+
+                // 2. Mettre à jour le tableau
+                const tbody = document.getElementById('txTableBody');
+                
+                if (data.transactions.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-500">Aucune transaction pour le moment.</td></tr>';
+                } else {
+                    tbody.innerHTML = ''; // On vide le tableau pour le remplir proprement
+                    
+                    data.transactions.forEach(tx => {
+                        const row = `
+                            <tr class="hover:bg-gray-700/50 transition animate-pulse-once">
+                                <td class="p-4 text-gray-400 font-mono text-sm">${tx.date}</td>
+                                <td class="p-4 font-mono text-blue-300 text-sm">${tx.from}</td>
+                                <td class="p-4 font-bold text-gray-200">${tx.to}</td>
+                                <td class="p-4 text-green-400 font-bold">+${tx.amount} ETH</td>
+                                <td class="p-4 font-mono text-xs text-gray-500">0x${tx.id}...</td>
+                            </tr>
+                        `;
+                        tbody.innerHTML += row;
+                    });
+                }
+
+            } catch (e) {
+                console.error("Serveur éteint ?", e);
+            }
+        }
+
+        // Actualiser toutes les 1 seconde
+        setInterval(refreshDashboard, 1000);
+        refreshDashboard(); // Premier appel immédiat
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo Wallet ETH</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="bg-gray-900 text-white font-sans min-h-screen flex justify-center items-center">
+
+    <div class="w-full max-w-md bg-gray-800 rounded-xl shadow-2xl overflow-hidden">
+        
+        <div class="bg-gradient-to-r from-purple-600 to-blue-600 p-6 text-center">
+            <h2 class="text-gray-200 text-sm uppercase tracking-widest mb-1">Mon Solde</h2>
+            <h1 class="text-5xl font-bold flex justify-center items-center">
+                <span id="balance">---</span> <span class="text-2xl ml-2">ETH</span>
+            </h1>
+            <p class="text-xs text-blue-200 mt-2" id="userIdDisplay">ID: ...</p>
+        </div>
+
+        <div class="p-6">
+            <div class="bg-gray-700 rounded-lg p-4 mb-6">
+                <h3 class="text-lg font-semibold mb-3">Envoyer Des fonds</h3>
+                <div class="flex flex-col gap-2">
+                    <input type="text" id="adressInput" placeholder="l'adresse de votre destinataire" class="w-full p-3 rounded bg-gray-600 text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <input type="number" id="amountInput" placeholder="Montant ETH" class="w-full p-3 rounded bg-gray-600 text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button onclick="sendMoney()" class="bg-blue-500 hover:bg-blue-400 text-white px-6 py-3 rounded font-bold transition">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+                <p id="statusMsg" class="text-sm mt-2 text-center h-5"></p>
+            </div>
+
+            <h3 class="text-gray-400 text-sm uppercase font-bold mb-3">Historique</h3>
+            <div id="historyList" class="space-y-3 max-h-64 overflow-y-auto pr-2">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = '/api';
+        let currentUserId = localStorage.getItem('demo_user_id');
+
+        window.copyToClipboard = function(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert("Adresse copiée : " + text);
+            }).catch(err => {
+                console.error('Erreur copie', err);
+            });
+        }
+
+        // 1. Auto-login au chargement
+        async function init() {
+            try {
+                const res = await fetch(`${API_URL}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId: currentUserId })
+                });
+                const data = await res.json();
+                
+                // Sauvegarder l'ID pour la prochaine fois
+                localStorage.setItem('demo_user_id', data.userId);
+                currentUserId = data.userId;
+
+                updateUI(data);
+            } catch (e) {
+                console.error("Erreur serveur", e);
+            }
+        }
+
+        // 2. Fonction d'envoi
+        async function sendMoney() {
+            const amount = document.getElementById('amountInput').value;
+            if(!amount) return;
+
+            const adress = document.getElementById('adressInput').value;
+            if(!adress) return;
+
+            const btn = document.querySelector('button');
+            btn.disabled = true; // Eviter le double clic
+
+            try {
+                const res = await fetch(`${API_URL}/send`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ senderId: currentUserId, amount: amount, toId:adress })
+                });
+                const data = await res.json();
+
+                if(data.success) {
+                    document.getElementById('statusMsg').innerHTML = '<span class="text-green-400">Transaction réussie !</span>';
+                    updateUI(data); // Met à jour solde et historique
+                    document.getElementById('amountInput').value = '';
+                    document.getElementById('adressInput').value = '';
+                } else {
+                    document.getElementById('statusMsg').innerHTML = '<span class="text-red-400">Erreur: ' + data.message + '</span>';
+                }
+            } catch (e) {
+                console.error(e);
+            }
+            btn.disabled = false;
+        }
+
+        // Mise à jour de l'affichage
+        function updateUI(data) {
+            // Mise à jour solde
+            if(data.newBalance !== undefined) document.getElementById('balance').innerText = data.newBalance;
+            else if(data.balance !== undefined) document.getElementById('balance').innerText = data.balance;
+            
+            document.getElementById('userIdDisplay').innerText = 'ID: ' + currentUserId;
+
+            // Mise à jour historique
+            const list = document.getElementById('historyList');
+            list.innerHTML = '';
+            
+            const history = data.history || [];
+
+            history.forEach(tx => {
+                const isSent = tx.type === 'sent';
+                
+                // Détermine l'adresse cible (si envoyé -> destinataire, si reçu -> expéditeur)
+                const targetAddress = isSent ? tx.to : tx.from;
+                
+                // Logique de raccourcissement (seulement si c'est une longue adresse > 15 caractères)
+                let displayAddress = targetAddress;
+                if (targetAddress && targetAddress.length > 15) {
+                    displayAddress = targetAddress.slice(0, 10) + "..." + targetAddress.slice(-9);
+                }
+
+                const icon = isSent ? 'fa-arrow-up text-red-400 bg-red-900/30' : 'fa-arrow-down text-green-400 bg-green-900/30';
+                const sign = isSent ? '-' : '+';
+                const label = isSent ? 'Envoyé à ' : 'Reçu de ';
+
+                const html = `
+                    <div class="flex items-center justify-between bg-gray-700/50 p-3 rounded-lg group hover:bg-gray-700 transition">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full flex items-center justify-center ${isSent ? 'bg-red-900/20' : 'bg-green-900/20'}">
+                                <i class="fas ${isSent ? 'fa-arrow-up text-red-400' : 'fa-arrow-down text-green-400'}"></i>
+                            </div>
+                            
+                            <div>
+                                <div class="flex items-center gap-2 pr-10">
+                                    <p class="font-bold text-sm">
+                                        ${label} <span class="font-mono text-blue-300" title="${targetAddress}">${displayAddress}</span>
+                                    </p>
+                                    
+                                    <button onclick="copyToClipboard('${targetAddress}')" 
+                                            class="text-gray-500 flex-initial pt-4 hover:text-white transition px-1" 
+                                            title="Copier l'adresse">
+                                        <i class="far fa-copy"></i>
+                                    </button>
+                                </div>
+                                <p class="text-xs text-gray-400">${tx.date}</p>
+                            </div>
+                        </div>
+
+                        <div class="font-mono text-right text-align-middle ${isSent ? 'text-gray-200' : 'text-green-400'} ">
+                            ${sign}${tx.amount} ETH
+                        </div>
+                    </div>
+                `;
+                list.innerHTML += html;
+            });
+        }
+
+        // Lancer
+        init();
+    </script>
+</body>
+</html>
