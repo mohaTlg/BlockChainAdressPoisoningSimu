@@ -5,15 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard - Blockchain Monitor</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body class="bg-gray-900 text-white font-sans p-10">
 
     <div class="max-w-5xl mx-auto">
         
-        <h1 class="text-3xl font-bold mb-8 flex items-center">
-            <i class="fas fa-chart-line text-blue-500 mr-3"></i> Blockchain
-        </h1>
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-6">
+            <div>
+                <h1 class="text-3xl font-bold flex items-center">
+                    <i class="fas fa-chart-line text-blue-500 mr-3"></i> Blockchain
+                </h1>
+                <p class="text-gray-400 mt-2">Scannez pour rejoindre la démo :</p>
+                <a id="linkDisplay" href="#" target="_blank" class="text-blue-400 text-sm hover:underline">...</a>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-lg">
+                <div id="qrcode"></div>
+            </div>
+        </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
             
@@ -65,6 +76,26 @@
     </div>
 
     <script>
+
+        // --- 1. GÉNÉRATION DU QR CODE ---
+        // window.location.origin récupère automatiquement "https://xxxx.ngrok-free.app"
+        const baseUrl = window.location.origin;
+        
+        // On affiche le lien en texte
+        const linkDisplay = document.getElementById('linkDisplay');
+        linkDisplay.innerText = baseUrl;
+        linkDisplay.href = baseUrl;
+
+        // On génère le QR Code qui pointe vers la racine du site (index.html)
+        new QRCode(document.getElementById("qrcode"), {
+            text: baseUrl,
+            width: 128,
+            height: 128,
+            colorDark : "#000000",
+            colorLight : "#ffffff",
+            correctLevel : QRCode.CorrectLevel.H
+        });
+
         // Fonction qui va chercher les infos sur le serveur
         async function refreshDashboard() {
             try {
@@ -85,7 +116,7 @@
                     
                     data.transactions.forEach(tx => {
                         const row = `
-                            <tr class="hover:bg-gray-700/50 transition animate-pulse-once">
+                            <tr class="hover:bg-gray-700/50 transition">
                                 <td class="p-4 text-gray-400 font-mono text-sm">${tx.date}</td>
                                 <td class="p-4 font-mono text-blue-300 text-sm">${tx.from}</td>
                                 <td class="p-4 font-bold text-gray-200">${tx.to}</td>
@@ -106,6 +137,14 @@
         setInterval(refreshDashboard, 1000);
         refreshDashboard(); // Premier appel immédiat
     </script>
+
+    <style>
+        @keyframes flash {
+            0% { background-color: rgba(59, 130, 246, 0.2); }
+            100% { background-color: transparent; }
+        }
+        .animate-pulse-once { animation: flash 1s ease-out; }
+    </style>
 
 </body>
 </html>
